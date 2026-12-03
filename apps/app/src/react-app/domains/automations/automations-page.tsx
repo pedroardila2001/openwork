@@ -33,6 +33,7 @@ import { AUTOMATION_FREE_MODEL, automationScheduleSchema } from "@openwork/types
 
 import { readDenSettings } from "@/app/lib/den"
 import { isDesktopRuntime } from "@/app/lib/runtime-env"
+import { isVissoLocalMode } from "@/app/lib/visso-local"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -80,6 +81,8 @@ import { AutomationRunDetails } from "./automation-run-details"
 import { automationRunMessages, showsAutomationExecutionTranscript } from "@/react-app/kernel/automation-run-messages"
 import { AutomationRunTranscript } from "@/react-app/design-system/automation-run-transcript"
 import { runResultData, runUsageLabel } from "./automation-run-summary"
+import type { LocalAutomation } from "./local-automations"
+import { LocalAutomationsPage } from "./local-automations-page"
 
 const AUTOMATIONS_PAGE_FAST_POLL_MS = AUTOMATIONS_FAST_POLL_MS
 
@@ -180,6 +183,8 @@ export function AutomationsPage(props: {
   agentNames?: ReadonlyMap<string, string>
   approvals?: AutomationApprovals
   workspaceId?: string | null
+  workspaceName?: string
+  onRunLocalAutomation?: (automation: LocalAutomation) => Promise<void>
   headerActionsTarget?: HTMLElement | null
   onSignIn?: () => void
 } = {}) {
@@ -258,6 +263,16 @@ export function AutomationsPage(props: {
     setSearchParams(next)
     setEditing(false)
     setRepairingModel(false)
+  }
+
+  if (isVissoLocalMode()) {
+    return (
+      <LocalAutomationsPage
+        workspaceId={props.workspaceId ?? null}
+        workspaceName={props.workspaceName}
+        onRun={props.onRunLocalAutomation}
+      />
+    )
   }
 
   if (denAuth.status === "checking") return <LoadingState />

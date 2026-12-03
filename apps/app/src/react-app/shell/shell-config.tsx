@@ -1,6 +1,8 @@
 /** @jsxImportSource react */
 import { createContext, useCallback, use, useMemo, useState, type ReactNode } from "react";
 
+import { isVissoLocalMode } from "@/app/lib/visso-local";
+
 export type ShellConfig = {
   appName: string;
   statusBar: boolean;
@@ -33,7 +35,27 @@ export const DEFAULT_SHELL_CONFIG: ShellConfig = {
 
 const STORAGE_KEY = "openwork.shell-config";
 
+/**
+ * Visso local mode is deliberately opinionated: the product is a local
+ * analysis workspace, so the OpenWork account, docs and feedback surfaces are
+ * not part of the shell. The flags are forced instead of merged from storage
+ * so a stale OpenWork profile cannot bring the sign-in menu back.
+ */
+export const VISSO_LOCAL_SHELL_CONFIG: ShellConfig = {
+  ...DEFAULT_SHELL_CONFIG,
+  appName: "Visso",
+  statusBar: false,
+  docsButton: false,
+  feedbackButton: false,
+  cloudSignin: false,
+};
+
+function baseShellConfig(): ShellConfig {
+  return isVissoLocalMode() ? VISSO_LOCAL_SHELL_CONFIG : DEFAULT_SHELL_CONFIG;
+}
+
 function readShellConfig(): ShellConfig {
+  if (isVissoLocalMode()) return VISSO_LOCAL_SHELL_CONFIG;
   if (typeof window === "undefined") return DEFAULT_SHELL_CONFIG;
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
@@ -46,7 +68,7 @@ function readShellConfig(): ShellConfig {
 }
 
 function writeShellConfig(config: ShellConfig): void {
-  if (typeof window === "undefined") return;
+  if (isVissoLocalMode() || typeof window === "undefined") return;
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(config));
   } catch {
@@ -66,15 +88,18 @@ export function ShellConfigProvider({ children }: { children: ReactNode }) {
 
   const update = useCallback((patch: Partial<ShellConfig>) => {
     setConfig((prev) => {
-      const next = { ...prev, ...patch };
+      const next = isVissoLocalMode()
+        ? { ...prev, ...patch, appName: "Visso", statusBar: false, docsButton: false, feedbackButton: false, cloudSignin: false }
+        : { ...prev, ...patch };
       writeShellConfig(next);
       return next;
     });
   }, []);
 
   const reset = useCallback(() => {
-    setConfig(DEFAULT_SHELL_CONFIG);
-    writeShellConfig(DEFAULT_SHELL_CONFIG);
+    const next = baseShellConfig();
+    setConfig(next);
+    writeShellConfig(next);
   }, []);
 
   const value = useMemo<ShellConfigContextValue>(

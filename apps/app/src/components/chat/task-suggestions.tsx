@@ -9,7 +9,9 @@ import {
 } from "@/components/descriptive-button"
 import { useMessageList } from "@/components/chat/message-list-provider"
 import { cn } from "@/lib/utils"
+import { isVissoLocalMode } from "@/app/lib/visso-local"
 import { useOrgRestrictions } from "@/react-app/domains/cloud/desktop-config-provider"
+import { VISSO_TASK_SUGGESTIONS } from "@/react-app/domains/session/chat/visso-suggestions"
 import { BoltIcon, CubeIcon, DocumentChartBarIcon, GlobeAltIcon, SparklesIcon } from "@heroicons/react/24/solid"
 
 const CSV_PROMPT =
@@ -45,6 +47,36 @@ export function TaskSuggestions({ className }: TaskSuggestionsProps) {
 
   if (!displaySuggestions) {
     return null
+  }
+
+  if (isVissoLocalMode()) {
+    const icons = [
+      { Icon: DocumentChartBarIcon, className: "text-green-10" },
+      { Icon: SparklesIcon, className: "text-blue-10" },
+      { Icon: CubeIcon, className: "text-amber-10" },
+      { Icon: BoltIcon, className: "text-amber-10" },
+    ]
+    return (
+      <div className={cn("@container flex flex-col gap-4 pt-1", className)}>
+        <p className="text-muted-foreground font-medium select-none">Prueba una de estas tareas:</p>
+        <div className="grid min-w-0 gap-2 @lg:grid-cols-2">
+          {VISSO_TASK_SUGGESTIONS.map((item, index) => {
+            const { Icon, className: iconClassName } = icons[index % icons.length]
+            return (
+              <DescriptiveButton key={item.title} orientation="vertical" onClick={() => setPrompt(item.prompt)}>
+                <DescriptiveButtonIcon>
+                  <Icon className={cn("size-6", iconClassName)} aria-hidden />
+                </DescriptiveButtonIcon>
+                <DescriptiveButtonContent>
+                  <DescriptiveButtonTitle>{item.title}</DescriptiveButtonTitle>
+                  <DescriptiveButtonDescription>{item.description}</DescriptiveButtonDescription>
+                </DescriptiveButtonContent>
+              </DescriptiveButton>
+            )
+          })}
+        </div>
+      </div>
+    )
   }
 
   const noProviders = providerConnectedCount === 0

@@ -4,6 +4,7 @@ import { Blocks } from "lucide-react";
 
 import { readDenSettings } from "@/app/lib/den";
 import { denSettingsChangedEvent } from "@/app/lib/den-session-events";
+import { isVissoLocalMode } from "@/app/lib/visso-local";
 import { McpAppWarmSandbox } from "@/components/chat/mcp-app-warm-sandbox";
 import { Skeleton } from "@/components/ui/skeleton";
 import { CloudSignInEmptyState } from "@/react-app/domains/cloud/cloud-sign-in-banner";
@@ -15,6 +16,7 @@ import type { DashboardLaunchEndpoint } from "./mcp-app-tile";
 import type { CreateDashboardApp } from "./dashboard-apps";
 import { useSavedApps } from "../apps/use-apps";
 import { ArtifactsPage } from "./artifacts-page";
+import { LocalArtifactsPage } from "./local-artifacts-page";
 
 export function DashboardPage({ fallbackEndpoints, onCreateApp, headerActionsTarget, onSignIn, active = true }: {
   onCreateApp: CreateDashboardApp;
@@ -37,6 +39,10 @@ export function DashboardPage({ fallbackEndpoints, onCreateApp, headerActionsTar
     () => `${dashboardTileCacheScopeKey(denAuth.user?.id ?? null, activeOrgId)}.deployment.${encodeURIComponent(JSON.stringify([denSettings.baseUrl, denSettings.apiBaseUrl]))}`,
     [activeOrgId, denAuth.user?.id, denSettings.baseUrl, denSettings.apiBaseUrl],
   );
+
+  if (isVissoLocalMode()) {
+    return <LocalArtifactsPage onCreateApp={onCreateApp} />;
+  }
 
   if (denAuth.status !== "checking" && !denAuth.isSignedIn) return <DashboardSignedOut onSignIn={onSignIn} />;
 

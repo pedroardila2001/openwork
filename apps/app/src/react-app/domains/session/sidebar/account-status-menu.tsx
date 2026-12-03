@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { useNavigate } from "react-router";
 import { COMPACT_MENU_CONTENT_CLASS } from "./compact-menu-style";
+import { isVissoLocalMode } from "@/app/lib/visso-local";
 
 import {
   DropdownMenu,
@@ -277,14 +278,14 @@ export function AccountStatusMenu(props: AccountStatusMenuProps) {
   });
   const denBaseUrl = readDenSettings().baseUrl;
   const serverLabel = isDefaultControlPlaneUrl(denBaseUrl, HOSTED_DEFAULT_DEN_BASE_URL)
-    ? "OpenWork Cloud"
+    ? "Visso"
     : formatControlPlaneHost(denBaseUrl);
   const accountLabel = signedIn
     ? user.name?.trim() || user.email
     : restoringSession ? serverLabel : "Sign in";
   const accountDetail = signedIn
     ? serverLabel
-    : restoringSession ? "Restoring your session" : "Sync with OpenWork Cloud";
+    : restoringSession ? "Restoring your session" : "Sync";
 
   const runtimeStatus = props.showConnectionStatus
     ? resolveRuntimeStatus({
@@ -325,6 +326,30 @@ export function AccountStatusMenu(props: AccountStatusMenuProps) {
     clearDenSession();
     void denAuth.refresh();
   };
+
+  // Visso local mode has no cloud account. Keep one honest action: Settings.
+  if (isVissoLocalMode()) {
+    return (
+      <div className="flex w-full items-center gap-1">
+        <button
+          ref={triggerRef}
+          type="button"
+          data-testid="account-status-menu"
+          className="group flex min-w-0 flex-1 items-center gap-2 rounded-lg ps-1.5 pe-2 py-1.5 text-left transition-colors hover:bg-sidebar-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-lg:min-h-11 disabled:pointer-events-none disabled:opacity-50"
+          aria-label="Ajustes"
+          onClick={() => openSettings?.()}
+          disabled={!openSettings}
+        >
+          <span className="flex size-6 shrink-0 items-center justify-center text-sidebar-foreground">
+            <Settings className="size-4" aria-hidden="true" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-[12px] font-medium text-sidebar-foreground">Ajustes</span>
+          </span>
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div className="flex w-full items-center gap-1">
@@ -560,7 +585,7 @@ export function AccountStatusMenu(props: AccountStatusMenuProps) {
             >
               <span className="inline-flex min-w-0 items-center gap-2">
                 <UserRound className="size-3.5" />
-                <span className="truncate">Sign in to OpenWork Cloud</span>
+                <span className="truncate">Sign in</span>
               </span>
               <ArrowUpRight className="size-3.5" />
             </Button>

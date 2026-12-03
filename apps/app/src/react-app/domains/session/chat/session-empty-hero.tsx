@@ -3,10 +3,13 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowRight, X, Zap } from "lucide-react";
 
 import { DEFAULT_MODEL } from "@/app/constants";
+import { isVissoLocalMode } from "@/app/lib/visso-local";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { DescriptiveButton, DescriptiveButtonTitle } from "@/components/descriptive-button";
 import type { ComposerAttachment } from "@/app/types";
 import { resolveOrganizationPromptCardContent } from "@/components/chat/task-suggestions";
+import { useShellConfig } from "@/react-app/shell/shell-config";
+import { VISSO_TASK_SUGGESTIONS } from "./visso-suggestions";
 import { useCheckDesktopRestriction, useOrgRestrictions } from "@/react-app/domains/cloud/desktop-config-provider";
 import { useDenAuth } from "@/react-app/domains/cloud/den-auth-provider";
 import {
@@ -111,6 +114,8 @@ export function SessionEmptyHero(props: SessionEmptyHeroProps) {
   const denAuth = useDenAuth();
   const signIn = useCloudSignIn();
   const openWorkModelsPromoEligible = useOpenWorkModelsPromoEligibility();
+  const { config: shellConfig } = useShellConfig();
+  const vissoLocal = isVissoLocalMode();
   const [modelsPromoHidden, setModelsPromoHidden] = useState(isOpenWorkModelsPromoHidden);
 
   useEffect(() => {
@@ -133,22 +138,26 @@ export function SessionEmptyHero(props: SessionEmptyHeroProps) {
 
   const onFreeStarterModel = props.composer?.selectedModel.providerID === DEFAULT_MODEL.providerID;
   const showModelsHint =
+    !vissoLocal &&
+    shellConfig.cloudSignin &&
     openWorkModelsPromoEligible &&
     !modelsPromoHidden &&
     !props.composer?.openWorkModelsEntitled &&
     onFreeStarterModel;
 
   const organizationPrompts = orgRestrictions.onboardingPrompts;
-  const suggestions: HeroSuggestion[] = organizationPrompts !== undefined
-    ? organizationPrompts.map((orgPrompt, index) => {
-      const card = resolveOrganizationPromptCardContent({
-        prompt: orgPrompt,
-        description: orgRestrictions.onboardingPromptDescriptions?.[index],
-        index,
-      });
-      return { title: card.title, description: card.description, prompt: card.selectionPrompt };
-    })
-    : DEFAULT_SUGGESTIONS;
+  const suggestions: HeroSuggestion[] = vissoLocal
+    ? VISSO_TASK_SUGGESTIONS
+    : organizationPrompts !== undefined
+      ? organizationPrompts.map((orgPrompt, index) => {
+        const card = resolveOrganizationPromptCardContent({
+          prompt: orgPrompt,
+          description: orgRestrictions.onboardingPromptDescriptions?.[index],
+          index,
+        });
+        return { title: card.title, description: card.description, prompt: card.selectionPrompt };
+      })
+      : DEFAULT_SUGGESTIONS;
 
   const submit = async (
     resolvedPrompt: string,
@@ -180,8 +189,13 @@ export function SessionEmptyHero(props: SessionEmptyHeroProps) {
     <div data-chat-empty-hero className="mx-auto flex w-full max-w-[640px] flex-col gap-6 px-4 max-lg:h-full max-lg:min-h-0 max-lg:gap-4 max-lg:overflow-y-auto max-lg:px-3 max-lg:pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:px-6">
       <div data-empty-greeting hidden={hideIntroduction} className="text-center max-lg:pt-6">
         <h2 className="text-lg font-medium tracking-tight text-foreground">
-          What do you need done?
+          {vissoLocal ? "¿Qué necesitas resolver?" : "What do you need done?"}
         </h2>
+        {vissoLocal ? (
+          <p className="mt-1.5 text-sm text-muted-foreground">
+            Analiza proyectos, expedientes y decisiones de inversión de Visso.
+          </p>
+        ) : null}
       </div>
 
       <div ref={composerDockRef} onFocusCapture={() => setComposing(true)} data-empty-composer-dock className="max-lg:sticky max-lg:bottom-0 max-lg:order-last max-lg:mt-auto max-lg:shrink-0 max-lg:bg-dls-surface">
@@ -233,9 +247,13 @@ export function SessionEmptyHero(props: SessionEmptyHeroProps) {
         >
           <Zap className="mt-0.5 size-4 shrink-0 text-blue-10" />
           <div>
-            <div className="text-[13px] font-medium text-foreground">Connect a model provider</div>
+            <div className="text-[13px] font-medium text-foreground">
+              {vissoLocal ? "Conecta un proveedor de modelos" : "Connect a model provider"}
+            </div>
             <div className="mt-0.5 text-[12px] text-muted-foreground">
-              Add an API key for Anthropic, OpenAI, Google, or other providers so tasks can run.
+              {vissoLocal
+                ? "Agrega una clave de API de Anthropic, OpenAI, Google u otro proveedor para ejecutar tareas."
+                : "Add an API key for Anthropic, OpenAI, Google, or other providers so tasks can run."}
             </div>
           </div>
         </button>

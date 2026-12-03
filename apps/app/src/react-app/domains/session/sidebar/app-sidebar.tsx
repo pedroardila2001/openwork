@@ -852,9 +852,8 @@ export function AppSidebar(props: AppSidebarProps) {
             />
           </div>
         ) : (
-          <div data-sidebar-brand className="flex h-11 min-w-0 flex-1 items-center gap-1.5 pl-4 pr-1">
-            <img src={resolveExtensionIconSrc("/openwork-sidebar-mark.svg")} alt="" className="size-5 shrink-0 object-contain dark:invert" />
-            <span className="truncate text-[15px] font-medium tracking-[-0.4px]" title={brandAppName}>{brandAppName}</span>
+          <div data-sidebar-brand className="flex h-11 min-w-0 flex-1 items-center pl-4 pr-1">
+            <img src={resolveExtensionIconSrc("/visso-logo.svg")} alt="Visso" title={brandAppName} className="h-6 w-auto max-w-[140px] shrink-0 object-contain object-left brightness-0 invert" />
           </div>
         )}
         {open || isMobile ? <SidebarActions onOpenSessionSearch={props.onOpenSessionSearch} /> : null}
@@ -883,7 +882,7 @@ export function AppSidebar(props: AppSidebarProps) {
               <SidebarDestination
                 active={props.dashboardActive === true}
                 icon={Blocks}
-                label={props.dashboardLabel ?? "Dashboard"}
+                label={props.dashboardLabel ?? t("artifacts.title")}
                 onSelect={props.onOpenDashboard}
               />
             ) : null}
@@ -891,10 +890,10 @@ export function AppSidebar(props: AppSidebarProps) {
               <SidebarDestination
                 active={props.automationsActive === true}
                 icon={Clock3}
-                label="Automations"
+                label={t("automations.title")}
                 labelContent={(
                   <span className="flex min-w-0 flex-1 items-center gap-2">
-                    <span className="truncate">Automations</span>
+                    <span className="truncate">{t("automations.title")}</span>
                     {props.automationsNeedAttention ? (
                       <AlertTriangle
                         data-automations-attention-indicator

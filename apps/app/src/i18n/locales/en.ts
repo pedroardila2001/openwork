@@ -867,6 +867,8 @@ export default {
   "extensions.section_openwork_meta": "{count} shared with you",
   "extensions.locked_more": "More after you sign in.",
   "extensions.sign_up_banner": "Sign in to add skills and connectors, and to use the ones your team shares.",
+  "artifacts.title": "Artifacts",
+  "automations.title": "Automations",
   "automations.archived": "Archived",
   "automations.no_archived": "No archived Automations",
   "automations.restore": "Restore",

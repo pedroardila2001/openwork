@@ -9,7 +9,10 @@ import ca from "./locales/ca";
 import es from "./locales/es";
 import ru from "./locales/ru";
 import it from "./locales/it";
+import { isVissoLocalMode } from "@/app/lib/visso-local";
+
 export const LANGUAGE_PREF_KEY = "openwork.language";
+const DEFAULT_LANGUAGE: Language = isVissoLocalMode() ? "es" : "en";
 
 export type Language = "en" | "ja" | "zh" | "vi" | "pt-BR" | "th" | "fr" | "ca" | "es" | "ru" | "it";
 export type Locale = Language;
@@ -58,7 +61,7 @@ export const isLanguage = (value: unknown): value is Language => {
   return typeof value === "string" && LANGUAGES.includes(value as Language);
 };
 
-let localeValue: Language = "en";
+let localeValue: Language = DEFAULT_LANGUAGE;
 
 export const currentLocale = (): Language => locale();
 function locale(): Language {
@@ -152,11 +155,13 @@ export const t = (
 
 export const initLocale = (): Language => {
   if (typeof window === "undefined") {
-    return "en";
+    return DEFAULT_LANGUAGE;
   }
 
   try {
     const stored = window.localStorage.getItem(LANGUAGE_PREF_KEY);
+    // Visso local mode intentionally starts in Spanish. A stored choice still
+    // wins so a person can switch languages from Settings.
     if (isLanguage(stored)) {
       localeValue = stored;
       if (typeof document !== "undefined") {
@@ -168,9 +173,10 @@ export const initLocale = (): Language => {
     console.warn("Failed to read language preference:", e);
   }
 
+  localeValue = DEFAULT_LANGUAGE;
   if (typeof document !== "undefined") {
-    document.documentElement.setAttribute("lang", "en");
+    document.documentElement.setAttribute("lang", DEFAULT_LANGUAGE);
   }
 
-  return "en";
+  return DEFAULT_LANGUAGE;
 };

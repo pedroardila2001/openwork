@@ -74,6 +74,7 @@ import type {
   WorkspaceSessionGroup,
 } from "@/app/types";
 import { buildFeedbackUrl } from "@/app/lib/feedback";
+import { isVissoLocalMode } from "@/app/lib/visso-local";
 import {
   isDesktopRuntime,
   normalizeDirectoryPath,
@@ -118,6 +119,8 @@ import type { ActivityResource } from "@/react-app/kernel/activity-types";
 import { encodeConnectSkillToken } from "@/react-app/domains/session/surface/composer/connect-skill-token";
 import { TextComposer } from "@/react-app/domains/session/surface/composer/text-composer";
 import { AutomationsPage } from "@/react-app/domains/automations/automations-page";
+import type { LocalAutomation } from "@/react-app/domains/automations/local-automations";
+import { LocalAutomationScheduler } from "@/react-app/domains/automations/local-automation-scheduler";
 import { useAutomationsDenContext } from "@/react-app/domains/automations/use-automations";
 import { useQueryCacheState } from "@/react-app/infra/query-cache-state";
 import { agentPromptNoteParts } from "@/react-app/domains/agents/agent-prompt-note";
@@ -460,9 +463,9 @@ export function SessionRoute() {
   const platform = usePlatform();
   const toggleSidebar = useUiStateStore((state) => state.toggleSidebar);
   const denAuth = useDenAuth();
-  const artifactsLabel = "Artifacts";
+  const artifactsLabel = t("artifacts.title");
   const denAuthChecking = denAuth.status === "checking";
-  const dashboardSurfaceAvailable = cloudSurfaceAvailable({
+  const dashboardSurfaceAvailable = isVissoLocalMode() || cloudSurfaceAvailable({
     deploymentEnabled: mcpAppsDashboardEnabled,
     authChecking: denAuthChecking,
     signedIn: denAuth.isSignedIn,
@@ -475,7 +478,7 @@ export function SessionRoute() {
   const local = useLocal();
   const automationDeploymentEnabled = useAutomationDeploymentEnabled();
   const automationsEnabled = automationDeploymentEnabled;
-  const automationsSurfaceAvailable = cloudSurfaceAvailable({
+  const automationsSurfaceAvailable = isVissoLocalMode() || cloudSurfaceAvailable({
     deploymentEnabled: automationsEnabled,
     authChecking: denAuthChecking,
     signedIn: denAuth.isSignedIn,
@@ -3911,6 +3914,52 @@ export function SessionRoute() {
     focusPromptSoon();
   };
 
+  const handleCreateTaskWithPrompt = async (
+    workspaceId: string,
+    prompt: string,
+    attachments?: ComposerAttachment[],
+    handoff?: NewTaskComposerHandoff,
+  ) => {
+    const destination = handoff?.destination ?? { workspaceId };
+    workspaceId = destination.workspaceId;
+    const agent = newTaskAgent;
+    const pending = beginPendingConversation({
+      scope: sessionDraftScope, destination,
+      submitted: handoff?.submitted ?? { draft: prompt, attachments: attachments ?? [], mentions: {}, pasteParts: [], revertMessageId: null },
+    });
+    handoff?.consume?.();
+    if (destination.parent) {
+      const workbench = useWorkbenchStore.getState();
+      const tab = { workspaceId, sessionId: newSessionDraftSlot(destination), title: prompt.trim() || "New session", draftDestination: destination, pendingConversationId: pending.id };
+      workbench.openTab(tab);
+      workbench.setSideChat(destination.parent, tab);
+    } else {
+      const query = new URLSearchParams({ pendingConversation: pending.id });
+      if (destination.groupId) query.set("draftGroup", destination.groupId);
+      navigate(`${workspaceSessionRoute(workspaceId)}?${query}`);
+    }
+    const workspace = workspaces.find((item) => item.id === workspaceId);
+    void createPendingConversation(pending.id, async () => {
+      const currentWorkspace = workspacesRef.current.find((item) => item.id === workspaceId) ?? workspace;
+      if (!currentWorkspace) throw new Error("Workspace is unavailable. Try again.");
+      const workspaceEndpoint = endpointForWorkspace(currentWorkspace);
+      if (!workspaceEndpoint?.token) throw new Error("Workspace is disconnected. Reconnect and try again.");
+      const link = sideChatLinkFor(destination.parent, workspaceId);
+      return createRouteSessionOnEngine(workspaceEndpoint, currentWorkspace.path?.trim() || undefined, link);
+    }, (created) => {
+      const current = usePendingConversationStore.getState().conversations[pending.id];
+      if (current) publishCreatedConversation(current, created, agent, workspace?.displayNameResolved);
+    });
+  };
+
+  const handleRunLocalAutomation = async (automation: LocalAutomation) => {
+    const target = workspaces.find((workspace) => workspace.id === automation.workspaceId)
+      ?? workspaces.find((workspace) => workspace.id === selectedWorkspaceId)
+      ?? workspaces[0];
+    if (!target) throw new Error("Abre un espacio de trabajo antes de ejecutar la automatización.");
+    await handleCreateTaskWithPrompt(target.id, automation.instructions, []);
+  };
+
   const composerImpressionRef = useOnboardingStep("composer", !effectiveLoading && !selectedSessionId && !activityRouteActive && !cloudWorkspaceMainContentTakeover);
 
   return (
@@ -3921,6 +3970,7 @@ export function SessionRoute() {
       workspaceId={selectedWorkspaceEndpoint?.workspaceId ?? ""}
       selectedWorkspaceRoot={selectedWorkspaceRoot}
     >
+    {isVissoLocalMode() ? <LocalAutomationScheduler onRun={handleRunLocalAutomation} enabled={!effectiveLoading && workspaces.length > 0} /> : null}
     <GatewayModelAccessProvider
       providers={gatewayConnectProviders}
       disabledProviders={disabledProviderIds}
@@ -4051,7 +4101,7 @@ export function SessionRoute() {
           }}
         />
       }
-      primaryTitle={activityRouteActive ? t("activity.title") : appsRouteActive ? artifactsLabel : automationsRouteActive ? "Automations" : dashboardRouteActive ? artifactsLabel : undefined}
+      primaryTitle={activityRouteActive ? t("activity.title") : appsRouteActive ? artifactsLabel : automationsRouteActive ? t("automations.title") : dashboardRouteActive ? artifactsLabel : undefined}
       primarySurface={activityRouteActive || dashboardRouteActive || automationsRouteActive || extensionsMainOpen ? "flat" : undefined}
       primarySlotIsConversation={!activityRouteActive && Boolean(standingChatSlot || pendingConversation || remoteTaskRouteActive)}
       primaryHeader={remoteTaskRouteActive && remoteThreadKey ? <RemoteSessionHeader key={remoteThreadKey} threadKey={remoteThreadKey} navigation={remoteHelperNavigation} /> : undefined}
@@ -4104,6 +4154,8 @@ export function SessionRoute() {
             </>,
           } : undefined}
           workspaceId={selectedWorkspaceId}
+          workspaceName={workspaces.find((workspace) => workspace.id === selectedWorkspaceId)?.displayNameResolved}
+          onRunLocalAutomation={handleRunLocalAutomation}
           headerActionsTarget={automationsHeaderActionsTarget}
           onSignIn={() => handleOpenSettings("/settings/cloud-account")}
         />
@@ -4188,43 +4240,7 @@ export function SessionRoute() {
         onCreateSplitTaskInWorkspace: (workspaceId) => {
           void handleCreateSplitTaskInWorkspace(workspaceId);
         },
-        onCreateTaskWithPrompt: async (
-          workspaceId,
-          prompt,
-          attachments,
-          handoff?: NewTaskComposerHandoff,
-        ) => {
-          const destination = handoff?.destination ?? { workspaceId };
-          workspaceId = destination.workspaceId;
-          const agent = newTaskAgent;
-          const pending = beginPendingConversation({
-            scope: sessionDraftScope, destination,
-            submitted: handoff?.submitted ?? { draft: prompt, attachments: attachments ?? [], mentions: {}, pasteParts: [], revertMessageId: null },
-          });
-          handoff?.consume?.();
-          if (destination.parent) {
-            const workbench = useWorkbenchStore.getState();
-            const tab = { workspaceId, sessionId: newSessionDraftSlot(destination), title: prompt.trim() || "New session", draftDestination: destination, pendingConversationId: pending.id };
-            workbench.openTab(tab);
-            workbench.setSideChat(destination.parent, tab);
-          } else {
-            const query = new URLSearchParams({ pendingConversation: pending.id });
-            if (destination.groupId) query.set("draftGroup", destination.groupId);
-            navigate(`${workspaceSessionRoute(workspaceId)}?${query}`);
-          }
-          const workspace = workspaces.find((item) => item.id === workspaceId);
-          void createPendingConversation(pending.id, async () => {
-            const currentWorkspace = workspacesRef.current.find((item) => item.id === workspaceId) ?? workspace;
-            if (!currentWorkspace) throw new Error("Workspace is unavailable. Try again.");
-            const workspaceEndpoint = endpointForWorkspace(currentWorkspace);
-            if (!workspaceEndpoint?.token) throw new Error("Workspace is disconnected. Reconnect and try again.");
-            const link = sideChatLinkFor(destination.parent, workspaceId);
-            return createRouteSessionOnEngine(workspaceEndpoint, currentWorkspace.path?.trim() || undefined, link);
-          }, (created) => {
-            const current = usePendingConversationStore.getState().conversations[pending.id];
-            if (current) publishCreatedConversation(current, created, agent, workspace?.displayNameResolved);
-          });
-        },
+        onCreateTaskWithPrompt: handleCreateTaskWithPrompt,
         onOpenRenameWorkspace: handleOpenRenameWorkspace,
         onRevealWorkspace: (id) => void handleRevealWorkspace(id),
         onRetryWorkspace: (workspaceId) => reloadWorkspaceSessions(workspaceId),

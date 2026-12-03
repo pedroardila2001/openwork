@@ -46,6 +46,7 @@ type ArtifactPanelProps = {
   workspaceRoot: string;
   onOpenTarget?: (target: OpenTarget, options?: OpenTargetOptions) => void;
   isLocalWorkspace?: boolean;
+  showWorkspaceTree?: boolean;
   onClose: () => void;
 };
 
@@ -56,6 +57,7 @@ type ArtifactPanelViewProps = {
   workspaceRoot: string;
   onOpenTarget?: (target: OpenTarget, options?: OpenTargetOptions) => void;
   isLocalWorkspace?: boolean;
+  showWorkspaceTree?: boolean;
   target: OpenTarget;
   onClose: () => void;
 };
@@ -70,7 +72,7 @@ function isTextContent(target: OpenTarget): boolean {
   return ["markdown", "code", "text", "sheet", "html"].includes(target.preview) && !/\.(xlsx|xls|ods)$/i.test(target.value);
 }
 
-export function ArtifactPanel({ sessionId, tab, client, workspaceId, workspaceRoot, onOpenTarget, isLocalWorkspace, onClose }: ArtifactPanelProps) {
+export function ArtifactPanel({ sessionId, tab, client, workspaceId, workspaceRoot, onOpenTarget, isLocalWorkspace, showWorkspaceTree, onClose }: ArtifactPanelProps) {
   const transcriptTargets = usePanelTabStore((state) => state.transcriptArtifactTargets[sessionId] ?? EMPTY_TRANSCRIPT_TARGETS);
   const artifactTargets = useMemo(() => transcriptTargets.filter(isCollectibleArtifactTarget), [transcriptTargets]);
   const target = tab.target ?? artifactTargets.find((item) => item.id === tab.id) ?? null;
@@ -87,13 +89,14 @@ export function ArtifactPanel({ sessionId, tab, client, workspaceId, workspaceRo
       workspaceRoot={workspaceRoot}
       onOpenTarget={onOpenTarget}
       isLocalWorkspace={isLocalWorkspace}
+      showWorkspaceTree={showWorkspaceTree}
       target={target}
       onClose={onClose}
     />
   );
 }
 
-function ArtifactPanelView({ sessionId, client, workspaceId, workspaceRoot, target, onOpenTarget, isLocalWorkspace, onClose }: ArtifactPanelViewProps) {
+function ArtifactPanelView({ sessionId, client, workspaceId, workspaceRoot, target, onOpenTarget, isLocalWorkspace, showWorkspaceTree = true, onClose }: ArtifactPanelViewProps) {
   const [failure, setFailure] = useState<{ owner: string; title: string; details: string } | null>(null);
   const owner = JSON.stringify([sessionId, workspaceId, target.id]);
   const reportFailure = (title: string, error: unknown) => setFailure({ owner, title, details: error instanceof Error ? error.message : String(error) });
@@ -320,16 +323,18 @@ function ArtifactPanelView({ sessionId, client, workspaceId, workspaceRoot, targ
         actions={<Button variant="ghost" size="xs" onClick={() => setFailure(null)}>Dismiss</Button>} /></div> : null}
       <div className="shrink-0 border-b border-border bg-background mac:bg-background/80 mac:backdrop-blur-2xl mac:backdrop-saturate-150">
         <div className="flex h-10 items-center gap-2 pe-2 ps-2">
-          <Tooltip>
-            <TooltipTrigger
-              render={(
-                <Button variant="ghost" size="icon-sm" onClick={() => setTreeOpen((value) => !value)} aria-label={treeOpen ? "Hide workspace files" : "Show workspace files"}>
-                  {treeOpen ? <PanelLeftClose /> : <PanelLeftOpen />}
-                </Button>
-              )}
-            />
-            <TooltipContent>{treeOpen ? "Hide workspace files" : "Show workspace files"}</TooltipContent>
-          </Tooltip>
+          {showWorkspaceTree ? (
+            <Tooltip>
+              <TooltipTrigger
+                render={(
+                  <Button variant="ghost" size="icon-sm" onClick={() => setTreeOpen((value) => !value)} aria-label={treeOpen ? "Hide workspace files" : "Show workspace files"}>
+                    {treeOpen ? <PanelLeftClose /> : <PanelLeftOpen />}
+                  </Button>
+                )}
+              />
+              <TooltipContent>{treeOpen ? "Hide workspace files" : "Show workspace files"}</TooltipContent>
+            </Tooltip>
+          ) : null}
           <div className="min-w-0 flex-1 flex items-center gap-1.5">
             <h3 className="min-w-0 truncate text-sm font-medium text-foreground">
               {target.name}
@@ -391,7 +396,7 @@ function ArtifactPanelView({ sessionId, client, workspaceId, workspaceRoot, targ
         </div>
       </div>
       <div className="flex min-h-0 flex-1 overflow-hidden">
-        {treeOpen ? (
+        {showWorkspaceTree && treeOpen ? (
           <Suspense fallback={<div className="w-40 shrink-0 border-r border-border bg-muted/20" />}>
             <WorkspaceFileTree
               client={client}
